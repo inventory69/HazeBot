@@ -96,8 +96,12 @@ class NewYear(commands.Cog):
         set_pink_footer(embed, bot=self.bot.user)
         return embed
 
-    async def post_new_year_message(self) -> None:
-        """Post the New Year celebration message"""
+    async def post_new_year_message(self, mention_everyone: bool = True) -> None:
+        """Post the New Year celebration message
+        
+        Args:
+            mention_everyone: Whether to include @everyone mention (default True for automatic posts)
+        """
         try:
             guild = self.bot.get_guild(get_guild_id())
             if not guild:
@@ -118,9 +122,10 @@ class NewYear(commands.Cog):
             # Create view
             view = NewYearCelebrationView(year, self)
 
-            # Post message with @everyone mention
+            # Post message with optional @everyone mention
+            content = "@everyone 🎊 **Happy New Year!** 🎊" if mention_everyone else "🎊 **Happy New Year!** 🎊"
             message = await channel.send(
-                content="@everyone 🎊 **Happy New Year!** 🎊",
+                content=content,
                 embed=embed,
                 view=view
             )
@@ -363,15 +368,18 @@ class NewYear(commands.Cog):
     # ===== Admin Commands =====
 
     @app_commands.command(name="newyear_test")
+    @app_commands.guilds(discord.Object(id=get_guild_id()))
     @app_commands.default_permissions(administrator=True)
     async def test_new_year(self, interaction: discord.Interaction) -> None:
         """Test the New Year celebration (Admin only)"""
         await interaction.response.defer(ephemeral=True)
 
         try:
-            await self.post_new_year_message()
+            # Test without @everyone mention to avoid spamming
+            await self.post_new_year_message(mention_everyone=False)
             await interaction.followup.send(
-                "✅ New Year celebration posted successfully! Check the New Year channel.",
+                "✅ New Year celebration posted successfully! Check the New Year channel.\n"
+                "Note: @everyone mention is disabled for testing.",
                 ephemeral=True
             )
             logger.info(f"New Year test triggered by {interaction.user}")
@@ -383,6 +391,7 @@ class NewYear(commands.Cog):
             logger.error(f"Error in newyear_test: {e}", exc_info=True)
 
     @app_commands.command(name="newyear_stats")
+    @app_commands.guilds(discord.Object(id=get_guild_id()))
     async def newyear_stats(self, interaction: discord.Interaction, year: int = None) -> None:
         """View New Year celebration statistics"""
         if year is None:
