@@ -564,18 +564,26 @@ class SourceManagementView(discord.ui.View):
 
                 self.cog.meme_sources.remove(source_id)
                 self.cog.save_sources()
-                await interaction.response.send_message(f"❌ Disabled {source_name}", ephemeral=True)
                 logger.info(f"Source {source_id} disabled by {interaction.user}")
             else:
                 # Enable source
                 self.cog.meme_sources.append(source_id)
                 self.cog.save_sources()
-                await interaction.response.send_message(f"✅ Enabled {source_name}", ephemeral=True)
                 logger.info(f"Source {source_id} enabled by {interaction.user}")
 
             # Update buttons to reflect new state
             self._update_buttons()
-            await interaction.message.edit(view=self)
+            
+            # Edit original message with updated buttons (no separate response needed)
+            try:
+                await interaction.response.edit_message(view=self)
+            except discord.errors.NotFound:
+                # Message was deleted, send new ephemeral message instead
+                await interaction.followup.send(
+                    f"{'✅ Enabled' if source_id in self.cog.meme_sources else '❌ Disabled'} {source_name} "
+                    "(original message was deleted)",
+                    ephemeral=True
+                )
 
         return callback
 
@@ -583,15 +591,22 @@ class SourceManagementView(discord.ui.View):
         """Reset sources to defaults"""
         self.cog.meme_sources = MEME_SOURCES.copy()
         self.cog.save_sources()
-
-        await interaction.response.send_message(
-            f"✅ Reset to {len(self.cog.meme_sources)} default sources!", ephemeral=True
-        )
         logger.info(f"Sources reset by {interaction.user}")
 
         # Update buttons
         self._update_buttons()
-        await interaction.message.edit(view=self)
+        
+        # Edit original message with updated buttons
+        try:
+            await interaction.response.edit_message(
+                content=f"✅ Reset to {len(self.cog.meme_sources)} default sources!",
+                view=self
+            )
+        except discord.errors.NotFound:
+            await interaction.followup.send(
+                f"✅ Reset to {len(self.cog.meme_sources)} default sources! (original message was deleted)",
+                ephemeral=True
+            )
 
 
 # ===== MANAGEMENT BUTTONS =====
